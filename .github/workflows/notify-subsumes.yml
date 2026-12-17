@@ -1,0 +1,33 @@
+name: Notify subsumes
+
+# When a new checker comparison lands on main, tell https://github.com/georg-wolflein/subsumes
+# with the event `comparison-updated`. Its workflow benchmark-comparison.yml then refreshes its
+# README charts/results and pins its Makefile if the comparison's corpus is a newer release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - comparison/comparison.json
+
+permissions: {}
+
+jobs:
+  notify:
+    if: vars.PR_BOT_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.PR_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.PR_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: subsumes
+          permission-contents: write # to send the event
+      - name: Tell subsumes about the updated comparison
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY_OWNER/subsumes/dispatches" \
+            -f event_type=comparison-updated -f "client_payload[ref]=$GITHUB_SHA"

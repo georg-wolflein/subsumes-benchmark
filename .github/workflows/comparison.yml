@@ -148,26 +148,32 @@ jobs:
         # The script needs Python and nothing of the project. It reads the corpus of main,
         # which is the one that was measured, and the files of the report.
         run: uv run --no-project scripts/readme.py
-      - name: Open or update the pull request
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          SLUG: ${{ steps.app.outputs.app-slug }}
+      - name: Check for changes
+        id: changes
         run: |
           if git diff --quiet -- comparison README.md && test -z "$(git status --porcelain -- comparison)"; then
             echo "The report did not change." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          corpus="$(jq --raw-output .corpus comparison/comparison.json)"
-          title="docs: update the checker comparison for $corpus"
-          git config user.name "$SLUG[bot]"
-          git config user.email "$(gh api "/users/$SLUG[bot]" --jq .id)+$SLUG[bot]@users.noreply.github.com"
-          git switch --force-create comparison/report
-          git add comparison README.md
-          git commit --quiet --message "$title"
-          git push --force origin comparison/report
-          body="The report of [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) over corpus \`$corpus\`. The raw results are an artifact of the run."
-          if test -n "$(gh pr list --head comparison/report --state open --json number --jq '.[].number')"; then
-            gh pr edit comparison/report --title "$title" --body "$body"
-          else
-            gh pr create --base main --head comparison/report --title "$title" --body "$body"
-          fi
+          corpus="$(jq --raw-output .corpus comparison/comparison.json | tr -d '\r\n')"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "corpus=$corpus" >> "$GITHUB_OUTPUT"
+      - name: Open or update the pull request
+        if: steps.changes.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ steps.app.outputs.token }}
+          base: main
+          branch: comparison/report
+          add-paths: |
+            comparison
+            README.md
+          sign-commits: true
+          commit-message: "docs: update the checker comparison for ${{ steps.changes.outputs.corpus }}"
+          title: "docs: update the checker comparison for ${{ steps.changes.outputs.corpus }}"
+          body: >-
+            The report of
+            [this run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            over corpus `${{ steps.changes.outputs.corpus }}`.
+            The raw results are an artifact of the run.

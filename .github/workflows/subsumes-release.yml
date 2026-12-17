@@ -31,7 +31,6 @@ jobs:
     permissions: {}
     env:
       VERSION: ${{ github.event.client_payload.version || inputs.version }}
-      BRANCH: build/subsumes
     steps:
       - name: Check the version
         run: |
@@ -46,6 +45,7 @@ jobs:
           private-key: ${{ secrets.PR_BOT_PRIVATE_KEY }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           token: ${{ steps.app.outputs.token }}
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Pin the adapters to the release
@@ -68,20 +68,21 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
       - name: Open the pull request, or update the one that is open
         if: steps.pin.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          BOT: ${{ steps.app.outputs.app-slug }}[bot]
-        run: |
-          title="build: pin the adapters of subsumes to $VERSION"
-          body="Pins \`checkers/subsumes\` and \`checkers/subsumes-python\` to [subsumes $VERSION](https://github.com/$GITHUB_REPOSITORY_OWNER/subsumes/releases/tag/v$VERSION), which sent this repository an event when it was released. Opened by the [subsumes release]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) workflow."
-          git config user.name "$BOT"
-          git config user.email "$(gh api "/users/$BOT" --jq .id)+$BOT@users.noreply.github.com"
-          git switch --create "$BRANCH"
-          git commit --all --message "$title"
-          git push --force origin "$BRANCH"
-          number="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')"
-          if [ -n "$number" ]; then
-            gh pr edit "$number" --title "$title" --body "$body"
-          else
-            gh pr create --head "$BRANCH" --title "$title" --body "$body"
-          fi
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ steps.app.outputs.token }}
+          base: main
+          branch: build/subsumes
+          add-paths: |
+            checkers/subsumes
+            checkers/subsumes-python
+          sign-commits: true
+          commit-message: "build: pin the adapters of subsumes to ${{ env.VERSION }}"
+          title: "build: pin the adapters of subsumes to ${{ env.VERSION }}"
+          body: >-
+            Pins `checkers/subsumes` and `checkers/subsumes-python` to
+            [subsumes ${{ env.VERSION }}](https://github.com/${{ github.repository_owner }}/subsumes/releases/tag/v${{ env.VERSION }}),
+            which sent this repository an event when it was released.
+            Opened by the
+            [subsumes release](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+            workflow.
