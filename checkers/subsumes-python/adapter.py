@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["subsumes==0.5.1"]
+# dependencies = ["subsumes==0.6.1"]
 # ///
 """The adapter for subsumes's Python package: answers the runner's requests, one JSON line each.
 
