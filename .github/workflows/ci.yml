@@ -104,3 +104,21 @@ jobs:
           enable-cache: true
       - run: uv sync --all-groups --all-extras
       - run: uv run pytest
+
+  # What a change does to the schemas under schemas/, against the commit it is based on:
+  # whether each changed schema still accepts everything it did and accepts nothing new.
+  # Nothing is required of the change — breaking schema changes are marked with `!` in the
+  # pull request title — so this only reports, as the job summary and a comment on the pull
+  # request.
+  schemas:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # to post the report as a pull request comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: georg-wolflein/subsumes@153a27b06c935ee7ee215c5825ea8220cac2fd8f # v0.6.1
+        with:
+          files: schemas/*.schema.json
+          compatibility: none
+          comment: true
