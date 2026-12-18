@@ -92,8 +92,6 @@ def test_a_sample_is_the_same_for_every_checker() -> None:
         # `format` is asserted, and a pattern is one of ECMA-262, whose \d is an ASCII digit.
         ({"format": "ipv4"}, {"type": "string"}, "1.2.3", "confirmed"),
         ({"pattern": "^\\d$"}, {"maxLength": 1}, "\u0661", "confirmed"),
-        # A pattern of ECMA-262 that the validator does not take.
-        ({"pattern": "^[^\\0]+$"}, True, "x", "unchecked"),
         # A whole number that 64 bits do not hold is the double nearest to it, on both sides.
         ({"type": "string"}, {"const": 10**52 + 1}, 1e52, "confirmed"),
         ({"type": "string"}, {"const": 2**64 - 1}, 1.8446744073709552e19, "not_an_instance"),
@@ -111,7 +109,7 @@ def test_a_validator_says_whether_a_counterexample_is_one(
 
 
 def test_a_counterexample_that_was_not_checked_says_why() -> None:
-    case = CaseSpec.model_validate(a_case({"pattern": "^[^\\0]+$"}, True))
+    case = CaseSpec.model_validate(a_case({"$ref": "https://example.invalid/schema"}, True))
     witness = confirm(case, "a_subsumes_b", "x")
     assert isinstance(witness, Unchecked)
     assert witness.counterexample == "x"
